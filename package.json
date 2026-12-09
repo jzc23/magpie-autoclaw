@@ -1,6 +1,6 @@
 {
   "name": "magpie-autoclaw",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "AutoClawProxyAPI packaged as a Magpie & OpenCode dual-region provider plugin — AutoClaw Global (Zai / Google Web OAuth with Aliyun Captcha) & AutoClaw CN (SMS login), live model catalog, wallet credits, daily check-in, anti-406 guard, and non-stream SSE aggregation",
   "homepage": "https://github.com/jzc23/magpie-autoclaw#readme",
   "repository": {

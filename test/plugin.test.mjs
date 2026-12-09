@@ -224,8 +224,16 @@ describe("magpie-autoclaw dual-region plugin end-to-end", () => {
     expect(html).toContain("AutoClaw Web 登录控制台")
     expect(html).toContain("AliyunCaptcha")
 
-    // 2. Fetch captcha config
-    const capResp = await fetch(`${base}/api/oauth/captcha`)
+    // 2. Fetch captcha config (simulating sandboxed Magpie Web iframe Origin: null + OPTIONS preflight)
+    const preflightResp = await fetch(`${base}/api/oauth/captcha`, {
+      method: "OPTIONS",
+      headers: { Origin: "null", "Access-Control-Request-Method": "GET" },
+    })
+    expect(preflightResp.status).toBe(204)
+    expect(preflightResp.headers.get("access-control-allow-origin")).toBe("*")
+
+    const capResp = await fetch(`${base}/api/oauth/captcha`, { headers: { Origin: "null" } })
+    expect(capResp.headers.get("access-control-allow-origin")).toBe("*")
     const capData = await capResp.json()
     expect(capData.captcha.scene_id).toBe("scene_123")
 

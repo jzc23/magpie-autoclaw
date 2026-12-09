@@ -54,9 +54,17 @@ function readBodyText(req, limit = MAX_BODY_BYTES) {
   })
 }
 
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Accept",
+  "Access-Control-Max-Age": "600",
+}
+
 function writeJSON(res, status, data) {
   const body = JSON.stringify(data)
   res.writeHead(status, {
+    ...CORS_HEADERS,
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
   })
@@ -366,11 +374,15 @@ function setStatus(elId, msg, kind) {
 }
 
 async function apiJSON(path, opts) {
-  const resp = await fetch('./' + path.replace(/^\\/+/, ''), {
-    method: (opts && opts.method) || 'GET',
-    headers: { 'Content-Type': 'application/json' },
-    body: opts && opts.body ? JSON.stringify(opts.body) : undefined,
-  });
+  const method = (opts && opts.method) || 'GET';
+  const fetchOpts = { method };
+  if (opts && opts.body !== undefined) {
+    // Use text/plain (CORS-safelisted simple request) so sandboxed Magpie Web iframes
+    // (Origin: null) skip OPTIONS preflight while the backend still parses the JSON body.
+    fetchOpts.headers = { 'Content-Type': 'text/plain;charset=UTF-8' };
+    fetchOpts.body = JSON.stringify(opts.body);
+  }
+  const resp = await fetch('./' + path.replace(/^\\/+/, ''), fetchOpts);
   const text = await resp.text();
   let data = {};
   try { data = JSON.parse(text); } catch { data = { error: text || ('HTTP ' + resp.status) }; }
@@ -407,7 +419,12 @@ async function startOAuthFlow(provider) {
   stopStatusPoll();
   setStatus('oauthStatus', '正在从 AutoClaw 国际版拉取人机验证配置…', 'warn');
   try {
-    const confRes = await apiJSON('api/oauth/captcha');
+    let confRes;
+    try {
+      confRes = await apiJSON('api/oauth/captcha');
+    } catch (err) {
+      throw new Error('[步骤 1/3 拉取滑块配置失败] ' + ((err && err.message) || String(err)));
+    }
     const c = confRes.captcha || {};
     if (!c.scene_id) {
       throw new Error('上游未下发滑块参数，请检查网络代理或改用「导入账号 JSON」');
@@ -425,7 +442,11 @@ async function startOAuthFlow(provider) {
     host.appendChild(trigBtn);
 
     window.AliyunCaptchaConfig = { region: c.region || 'ga', prefix: c.prefix };
-    await loadAliyunSdk();
+    try {
+      await loadAliyunSdk();
+    } catch (err) {
+      throw new Error('[步骤 2/3 加载阿里云滑块脚本失败] ' + ((err && err.message) || String(err)));
+    }
     setStatus('oauthStatus', '正在拉起阿里云人机滑块验证，请完成滑动…', 'ok');
 
     await new Promise((resolve, reject) => {
@@ -944,12 +965,19 @@ export class AutoClawWebAuthServer {
       const u = new URL(req.url ?? "/", `http://127.0.0.1:${this.actualPort || this.preferredPort}`)
       const p = u.pathname
 
+      if (method === "OPTIONS") {
+        res.writeHead(204, CORS_HEADERS)
+        res.end()
+        return
+      }
+
       if (method === "GET" && (p === "/" || p === "/oauth" || p === "/index.html")) {
         const defaultProvider = u.searchParams.get("provider") || "google"
         const sid = u.searchParams.get("session") || ""
         const pending = this.findPendingAuthorize(sid)
         const html = buildLoginPageHTML({ defaultProvider, pendingAuthorize: pending })
         res.writeHead(200, {
+          ...CORS_HEADERS,
           "Content-Type": "text/html; charset=utf-8",
           "Cache-Control": "no-store",
         })
