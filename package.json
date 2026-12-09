@@ -1,0 +1,74 @@
+{
+  "name": "magpie-autoclaw",
+  "version": "1.0.0",
+  "description": "AutoClawProxyAPI packaged as a Magpie & OpenCode dual-region provider plugin — AutoClaw Global (Zai / Google Web OAuth with Aliyun Captcha) & AutoClaw CN (SMS login), live model catalog, wallet credits, daily check-in, anti-406 guard, and non-stream SSE aggregation",
+  "homepage": "https://github.com/jzc23/magpie-autoclaw#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jzc23/magpie-autoclaw.git"
+  },
+  "bugs": {
+    "url": "https://github.com/jzc23/magpie-autoclaw/issues"
+  },
+  "type": "module",
+  "main": "./opencode.mjs",
+  "exports": {
+    ".": "./opencode2.mjs"
+  },
+  "files": [
+    "index.mjs",
+    "opencode.mjs",
+    "opencode2.mjs",
+    "src",
+    "page",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "bun test"
+  },
+  "magpie": {
+    "name": "AutoClaw (Global & CN)",
+    "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJhYyIgeDE9IjAlIiB5MT0iMCUiIHgyPSIxMDAlIiB5Mj0iMTAwJSI+PHN0b3Agb2Zmc2V0PSIwJSIgc3RvcC1jb2xvcj0iIzI1NjNFQiIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzdDM0FFRCIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE2IiBmaWxsPSJ1cmwoI2FjKSIvPjxwYXRoIGQ9Ik0xNiA0NEMyMCAzMSAyOCAyMSA0NCAxNEM0MSAyNSAzOSAzNCA0NyA0MiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0yNSA0OEMyOCAzOSAzNCAzMiA0NSAyNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjQuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBvcGFjaXR5PSIuODUiLz48Y2lyY2xlIGN4PSI0NiIgY3k9IjQ2IiByPSI1LjUiIGZpbGw9IiMzOEY2QzUiLz48L3N2Zz4=",
+    "summary": {
+      "en": "AutoClaw (Global & CN) provider ported from AutoClawProxyAPI: Web OAuth (Zai / Google + Aliyun Captcha) for Desktop & Magpie Web, CN SMS login, live models, wallet balance, daily check-in, and anti-406 guard.",
+      "zh": "基于 AutoClawProxyAPI 移植的 AutoClaw 双区插件：内置桌面端与 Magpie Web 端 OAuth 滑块登录（Zai / Google）、国内版短信登录、实时模型目录、积分余额、每日自动签到与防 406 规整。"
+    },
+    "maxConcurrency": 2,
+    "page": {
+      "title": "AutoClaw OAuth",
+      "titles": {
+        "zh": "AutoClaw 登录",
+        "zh-TW": "AutoClaw 登入"
+      },
+      "icon": "icon.svg",
+      "file": "page/index.html",
+      "service": {
+        "port": 18492,
+        "option": "oauthPort"
+      }
+    },
+    "actions": [
+      {
+        "id": "web-oauth",
+        "menu": "provider",
+        "title": "Web OAuth Sign-in",
+        "titles": {
+          "zh": "Web 端 OAuth 登录",
+          "zh-TW": "Web 端 OAuth 登入"
+        }
+      }
+    ]
+  },
+  "keywords": [
+    "magpie",
+    "magpie-plugin",
+    "opencode",
+    "opencode-plugin",
+    "autoclaw",
+    "autoclawproxyapi",
+    "autoglm",
+    "zhipu"
+  ],
+  "license": "MIT"
+}

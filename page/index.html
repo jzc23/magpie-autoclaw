@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AutoClaw Web OAuth</title>
+<script src="_magpie/bridge.js"></script>
+<style>
+  .boot {
+    min-height: 75vh;
+    display: grid;
+    place-items: center;
+    text-align: center;
+  }
+  .boot-card {
+    max-width: 440px;
+    padding: 20px 24px;
+    border-radius: 12px;
+    border: 1px solid var(--magpie-line, rgba(128,128,128,.25));
+    background: var(--magpie-pane, var(--magpie-card, transparent));
+  }
+</style>
+</head>
+<body>
+<div class="boot">
+  <div class="boot-card">
+    <h2 id="title">正在连接 AutoClaw Web 登录服务…</h2>
+    <p id="msg" class="muted">支持国际版 Zai / Google OAuth 滑块登录、国内版短信登录与凭证导入。</p>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
