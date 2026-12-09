@@ -97,7 +97,9 @@ magpie plugin add ./magpie-autoclaw
 
 | 配置项 | 说明 |
 | --- | --- |
-| `AUTOCLAW_OAUTH_PORT` / 插件选项 `oauthPort` | 内置 Web OAuth 服务监听端口（默认 `18492`，仅监听 `127.0.0.1`） |
+| `AUTOCLAW_OAUTH_PORT` / 插件选项 `oauthPort` | 内置 Web OAuth 服务监听端口（默认 `18492`） |
+| `AUTOCLAW_OAUTH_HOST` / 插件选项 `oauthHost` | 内置 Web OAuth 服务监听地址（默认 `127.0.0.1`） |
+| `AUTOCLAW_OAUTH_PUBLIC_URL` / 插件选项 `publicUrl` | 可选，若你将 `18492` 端口反代到了公网域名，填入后登录页与弹窗将优先使用该公网地址而非 `127.0.0.1` |
 | `AUTOCLAW_GLOBAL_BASE_URL` / 插件选项 `globalBaseUrl` | 可选，覆盖国际版上游基地址 |
 | `AUTOCLAW_CN_BASE_URL` / 插件选项 `cnBaseUrl` | 可选，覆盖国内版上游基地址 |
 

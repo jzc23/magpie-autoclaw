@@ -210,12 +210,11 @@ describe("magpie-autoclaw dual-region plugin end-to-end", () => {
       autoStartWebServer: false,
     })
 
-    // Start Google OAuth method (method 0)
-    const authStep = await globalPlugin.auth.methods[0].authorize()
-    expect(authStep.method).toBe("auto")
-    expect(authStep.url).toContain("http://127.0.0.1:")
-    expect(authStep.url).toContain("provider=google")
-    const callbackPromise = authStep.callback()
+    // Start Magpie Web Sidebar OAuth method (method 0 — no 127.0.0.1 URL!)
+    const sidebarStep = await globalPlugin.auth.methods[0].authorize()
+    expect(sidebarStep.method).toBe("auto")
+    expect(sidebarStep.url).toBe("")
+    const sidebarPromise = sidebarStep.callback()
 
     const base = `http://127.0.0.1:${webServer.port}`
     // 1. Load login page HTML (like Magpie Web's proxied service)
@@ -254,7 +253,7 @@ describe("magpie-autoclaw dual-region plugin end-to-end", () => {
     expect(cbResp.status).toBe(200)
 
     // Verify Magpie's authorize().callback() resolved cleanly!
-    const finalAuth = await callbackPromise
+    const finalAuth = await sidebarPromise
     expect(finalAuth.type).toBe("success")
     expect(finalAuth.accountId).toBe("我的国际号")
     expect(finalAuth.refresh).toBe("rt_google_1")
@@ -289,8 +288,9 @@ describe("magpie-autoclaw dual-region plugin end-to-end", () => {
     expect(savedDirect[0].region).toBe(REGION_GLOBAL)
     expect(savedDirect[0].acc.userID).toBe("u_zai_1")
 
-    // 6. Automatic loopback callback capture + /api/oauth/status polling
-    const autoStep = await globalPlugin.auth.methods[0].authorize()
+    // 6. Automatic loopback callback capture + /api/oauth/status polling (method 1 = Google Local Browser)
+    const autoStep = await globalPlugin.auth.methods[1].authorize()
+    expect(autoStep.url).toContain("provider=google")
     const autoCbPromise = autoStep.callback()
     const autoStart = await (
       await fetch(`${base}/api/oauth/start`, {
@@ -361,7 +361,7 @@ describe("magpie-autoclaw dual-region plugin end-to-end", () => {
       fetchImpl,
       autoStartWebServer: false,
     })
-    const manual = globalPlugin.auth.methods[2]
+    const manual = globalPlugin.auth.methods[3]
     const step = await manual.authorize({ provider: "zai", captchaParam: "manual_cap" })
     expect(step.method).toBe("code")
     expect(step.url).toContain("chat.z.ai")

@@ -655,12 +655,16 @@ apiJSON('api/pending').then((res) => {
 export class AutoClawWebAuthServer {
   constructor({
     port = DEFAULT_OAUTH_WEB_PORT,
+    host = "127.0.0.1",
+    publicURL = "",
     getGlobalBaseURL = () => resolveBaseURL(REGION_GLOBAL),
     getCNBaseURL = () => resolveBaseURL(REGION_CN),
     saveAccountDirect,
     fetchImpl = globalThis.fetch,
   } = {}) {
     this.preferredPort = port === 0 ? 0 : Number(port) > 0 ? Number(port) : DEFAULT_OAUTH_WEB_PORT
+    this.listenHost = String(host || "127.0.0.1").trim() || "127.0.0.1"
+    this.publicURL = String(publicURL || "").trim().replace(/\/+$/, "")
     this.getGlobalBaseURL = getGlobalBaseURL
     this.getCNBaseURL = getCNBaseURL
     this.saveAccountDirect = saveAccountDirect
@@ -680,6 +684,11 @@ export class AutoClawWebAuthServer {
 
   get port() {
     return this.actualPort
+  }
+
+  baseURLForBrowser() {
+    if (this.publicURL) return this.publicURL
+    return `http://127.0.0.1:${this.actualPort || this.preferredPort}`
   }
 
   pruneExpired() {
@@ -709,36 +718,53 @@ export class AutoClawWebAuthServer {
     sess.loopbackServer = null
   }
 
-  async ensureStarted() {
+  async ensureStarted({ maxRetries = 20, retryDelayMs = 150 } = {}) {
     if (this.server && this.actualPort > 0) return this.actualPort
     if (this.startPromise) return this.startPromise
 
     this.startPromise = (async () => {
-      const srv = http.createServer((req, res) => {
-        void this.handleRequest(req, res)
-      })
-      const tryListen = (p) =>
+      const bindOnce = (p) =>
         new Promise((resolve, reject) => {
+          const srv = http.createServer((req, res) => {
+            void this.handleRequest(req, res)
+          })
           const onErr = (err) => {
             srv.removeListener("listening", onOk)
+            try {
+              srv.close()
+            } catch {}
             reject(err)
           }
           const onOk = () => {
             srv.removeListener("error", onErr)
-            resolve(srv.address().port)
+            resolve({ srv, port: srv.address().port })
           }
           srv.once("error", onErr)
           srv.once("listening", onOk)
-          srv.listen(p, "127.0.0.1")
+          srv.listen(p, this.listenHost)
         })
 
-      try {
-        this.actualPort = await tryListen(this.preferredPort)
-      } catch {
-        this.actualPort = await tryListen(0)
+      let bound = null
+      if (this.preferredPort > 0) {
+        // Retry briefly on preferredPort so recycled Magpie plugin hosts have time to release port 18492.
+        for (let attempt = 0; attempt < maxRetries; attempt++) {
+          try {
+            bound = await bindOnce(this.preferredPort)
+            break
+          } catch (err) {
+            if (err?.code !== "EADDRINUSE" || attempt === maxRetries - 1) {
+              break
+            }
+            await new Promise((r) => setTimeout(r, retryDelayMs))
+          }
+        }
       }
-      srv.unref?.()
-      this.server = srv
+      if (!bound) {
+        bound = await bindOnce(0)
+      }
+      bound.srv.unref?.()
+      this.server = bound.srv
+      this.actualPort = bound.port
       return this.actualPort
     })()
 

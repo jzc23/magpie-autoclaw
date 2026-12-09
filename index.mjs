@@ -75,10 +75,25 @@ function resolveWebPort(options = {}) {
   return DEFAULT_OAUTH_WEB_PORT
 }
 
+function resolveWebHost(options = {}) {
+  const optHost = String(options?.oauthHost ?? "").trim()
+  if (optHost) return optHost
+  const envHost = String(process.env.AUTOCLAW_OAUTH_HOST ?? "").trim()
+  return envHost || "127.0.0.1"
+}
+
+function resolvePublicURL(options = {}) {
+  const optURL = String(options?.publicUrl ?? "").trim().replace(/\/+$/, "")
+  if (optURL) return optURL
+  return String(process.env.AUTOCLAW_OAUTH_PUBLIC_URL ?? "").trim().replace(/\/+$/, "")
+}
+
 function getOrCreateSharedWebServer({ client, options = {}, fetchImpl = globalThis.fetch } = {}) {
   if (!sharedWebServer) {
     sharedWebServer = new AutoClawWebAuthServer({
       port: resolveWebPort(options),
+      host: resolveWebHost(options),
+      publicURL: resolvePublicURL(options),
       getGlobalBaseURL: () => resolveBaseURL(REGION_GLOBAL, options?.globalBaseUrl),
       getCNBaseURL: () => resolveBaseURL(REGION_CN, options?.cnBaseUrl),
       fetchImpl,
@@ -245,22 +260,67 @@ export function createRegionPlugin({
     return entry
   }
 
+  function buildWebPageOAuthMethod() {
+    return {
+      type: "oauth",
+      label: "Web OAuth via Magpie Sidebar 'AutoClaw OAuth' (Recommended for Magpie Web / Docker)",
+      labels: {
+        zh: "Web 端 OAuth 登录（通过 Magpie 左侧栏「AutoClaw 登录」完成，推荐）",
+        "zh-TW": "Web 端 OAuth 登入（透過 Magpie 左側欄「AutoClaw 登入」完成，推薦）",
+      },
+      async authorize(_inputs, { signal } = {}) {
+        await webServer.ensureStarted()
+        const reg = webServer.registerAuthorizeSession(OAUTH_PROVIDER_GOOGLE)
+        const onAbort = () => reg.cancel()
+        signal?.addEventListener?.("abort", onAbort, { once: true })
+
+        return {
+          url: "",
+          instructions:
+            'Open the "AutoClaw OAuth" ("AutoClaw 登录") tab in Magpie\'s left sidebar to complete Aliyun Captcha and Google / Zai OAuth sign-in directly in Magpie Web (no 127.0.0.1 port needed). This dialog finishes automatically once you submit the callback URL there. (请直接点击 Magpie 左侧栏的「AutoClaw 登录」页面，在网页内完成阿里云滑块与 Google / Zai 授权并提交回调链接；该页面经 Magpie Web 自动反向代理，无需访问 127.0.0.1，完成后本窗口将自动结束。)',
+          method: "auto",
+          async callback(_code, { signal: cbSignal } = {}) {
+            let timer
+            const onCbAbort = () => reg.cancel()
+            cbSignal?.addEventListener?.("abort", onCbAbort, { once: true })
+            try {
+              const res = await Promise.race([
+                reg.promise,
+                new Promise((resolve) => {
+                  timer = setTimeout(() => resolve({ type: "failed", error: "OAuth 授权超时，请重试" }), signInTimeoutMs)
+                  timer.unref?.()
+                }),
+              ])
+              if (!res) return { type: "failed", error: "登录已取消" }
+              return res
+            } finally {
+              clearTimeout(timer)
+              signal?.removeEventListener?.("abort", onAbort)
+              cbSignal?.removeEventListener?.("abort", onCbAbort)
+              reg.cancel()
+            }
+          },
+        }
+      },
+    }
+  }
+
   function buildBrowserOAuthMethod(oauthProvider, labelEn, labelZh, labelZhTW) {
     return {
       type: "oauth",
       label: labelEn,
       labels: { zh: labelZh, "zh-TW": labelZhTW },
       async authorize(_inputs, { signal } = {}) {
-        const port = await webServer.ensureStarted()
+        await webServer.ensureStarted()
         const reg = webServer.registerAuthorizeSession(oauthProvider)
-        const url = `http://127.0.0.1:${port}/?provider=${oauthProvider}&session=${encodeURIComponent(reg.id)}`
+        const url = `${webServer.baseURLForBrowser()}/?provider=${oauthProvider}&session=${encodeURIComponent(reg.id)}`
         const onAbort = () => reg.cancel()
         signal?.addEventListener?.("abort", onAbort, { once: true })
 
         return {
           url,
           instructions:
-            `Open the AutoClaw Web OAuth page (${url}) to complete Aliyun Captcha and ${oauthProvider.toUpperCase()} sign-in. On remote Magpie Web / Docker, open the "AutoClaw 登录" tab in Magpie's sidebar to finish this same sign-in session directly in your browser. (本地将自动打开内置 Web 登录页完成滑块与授权并自动捕获回调；若使用远程 Magpie Web / Docker，请点击 Magpie 左侧栏的「AutoClaw 登录」页面直接完成滑块验证与回调粘贴，完成后本弹窗将自动结束。)`,
+            `Open ${url} in a local browser (or open the "AutoClaw OAuth" / "AutoClaw 登录" sidebar tab if using remote Magpie Web / Docker) to complete Aliyun Captcha and ${oauthProvider.toUpperCase()} sign-in. (本机桌面端请直接打开上方链接完成滑块与授权；若通过远程 Magpie Web / Docker 访问导致 127.0.0.1 无法打开，请勿点击 127.0.0.1，直接打开 Magpie 左侧栏的「AutoClaw 登录」页面完成同一会话的登录即可。)`,
           method: "auto",
           async callback(_code, { signal: cbSignal } = {}) {
             let timer
@@ -289,17 +349,18 @@ export function createRegionPlugin({
   }
 
   const globalMethods = [
+    buildWebPageOAuthMethod(),
     buildBrowserOAuthMethod(
       OAUTH_PROVIDER_GOOGLE,
-      "Sign in with Google OAuth (Web Captcha + Auto/Paste Callback)",
-      "Google OAuth 网页登录（滑块验证 + 自动/粘贴回调，支持 Web 端）",
-      "Google OAuth 網頁登入（滑塊驗證 + 自動/貼上回呼，支援 Web 端）",
+      "Google OAuth (Local Desktop Browser 127.0.0.1 / Custom publicUrl)",
+      "Google OAuth 浏览器登录（仅本机桌面端或已配公网域名）",
+      "Google OAuth 瀏覽器登入（僅本機桌面端或已配公網域名）",
     ),
     buildBrowserOAuthMethod(
       OAUTH_PROVIDER_ZAI,
-      "Sign in with Zai OAuth (Web Captcha + Auto/Paste Callback)",
-      "Zai OAuth 网页登录（滑块验证 + 自动/粘贴回调，支持 Web 端）",
-      "Zai OAuth 網頁登入（滑塊驗證 + 自動/貼上回呼，支援 Web 端）",
+      "Zai OAuth (Local Desktop Browser 127.0.0.1 / Custom publicUrl)",
+      "Zai OAuth 浏览器登录（仅本机桌面端或已配公网域名）",
+      "Zai OAuth 瀏覽器登入（僅本機桌面端或已配公網域名）",
     ),
     {
       type: "oauth",
@@ -748,11 +809,29 @@ export function createRegionPlugin({
 }
 
 export async function AutoClawGlobalAuthPlugin({ client, magpie } = {}, options = {}) {
-  return createRegionPlugin({ region: REGION_GLOBAL, client, magpie, pluginOptions: options })
+  const webServer = getOrCreateSharedWebServer({ client, options })
+  await Promise.race([webServer.ensureStarted(), new Promise((r) => setTimeout(r, 4000))]).catch(() => {})
+  return createRegionPlugin({
+    region: REGION_GLOBAL,
+    client,
+    magpie,
+    pluginOptions: options,
+    webAuthServer: webServer,
+    autoStartWebServer: false,
+  })
 }
 
 export async function AutoClawCNAuthPlugin({ client, magpie } = {}, options = {}) {
-  return createRegionPlugin({ region: REGION_CN, client, magpie, pluginOptions: options })
+  const webServer = getOrCreateSharedWebServer({ client, options })
+  await Promise.race([webServer.ensureStarted(), new Promise((r) => setTimeout(r, 4000))]).catch(() => {})
+  return createRegionPlugin({
+    region: REGION_CN,
+    client,
+    magpie,
+    pluginOptions: options,
+    webAuthServer: webServer,
+    autoStartWebServer: false,
+  })
 }
 
 export const _internal = {
